@@ -273,6 +273,37 @@ Without widget names, every widget except the duels is drawn. Add `--stills` for
 - **Languages** are the languages of your repositories, weighted by size. Markup (HTML, CSS, MDX, notebooks…) is left out of the doughnut and the flowers.
 - **Days** follow UTC, like GitHub's contribution graph.
 
+## Troubleshooting
+
+### The workflow never runs, or the Actions and Settings links are 404
+
+There is no error message from the Action. GitHub shows a 404 page on the repository's **Actions** and **Settings** URLs, and the workflow run never appears. The cause is a missing [profile repository](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme). The Action runs inside it, so the repository must already exist, be public and be named exactly after your login (`<login>/<login>`).
+
+1. Create a public repository named exactly after your login.
+2. Add a `README.md` to it.
+3. Add the workflow again, as described under **Get started → Install by hand**.
+
+### The widgets are drawn but the commit fails
+
+```text
+remote: Permission to <login>/<login>.git denied to github-actions[bot].
+fatal: unable to access 'https://github.com/<login>/<login>/': The requested URL returned error: 403
+```
+
+The workflow cannot push to the repository.
+
+1. In `.github/workflows/lgtm-md.yml`, check that `permissions` grants `contents: write`, as in the workflow example under **Get started → Install by hand**.
+2. In the repository, go to **Settings → Actions → General → Workflow permissions**, select **Read and write permissions** and save.
+3. Open the **Actions** tab, pick **LGTM.md**, then **Run workflow**.
+
+### The widgets are drawn but show almost no activity
+
+There is no error message and the job is green. The default token only sees public activity, so the GIFs are drawn from that alone: a mostly private account gets short grass and a cold flame.
+
+1. Open this pre-filled link: [create a fine-grained token](https://github.com/settings/personal-access-tokens/new?name=LGTM.md&description=Read-only+token+for+LGTM.md&expires_in=none&contents=read&pull_requests=read).
+2. Finish the setup under [Count your private activity (optional)](#count-your-private-activity-optional). Name the secret exactly `LGTM_MD_TOKEN`, since the workflow reads `secrets.LGTM_MD_TOKEN`.
+3. Open the **Actions** tab, pick **LGTM.md**, then **Run workflow**.
+
 ## Support
 
 LGTM.md is free and MIT-licensed. If you like it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/eliorpom).
