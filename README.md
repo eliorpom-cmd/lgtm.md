@@ -80,7 +80,7 @@ From then on, the widgets redraw themselves every night. To redraw them now, ope
 
 With the default token, the widgets only see public activity. To count your work in private repositories too, give the Action a read-only token:
 
-1. Open this pre-filled link: [create a fine-grained token](https://github.com/settings/personal-access-tokens/new?name=LGTM.md&description=Read-only+token+for+LGTM.md&expires_in=none&contents=read&pull_requests=read). It asks for **Contents** and **Pull requests**, both read-only, and no expiration, so the widgets never stop updating.
+1. Open this pre-filled link: [create a fine-grained token](https://github.com/settings/personal-access-tokens/new?name=LGTM.md&description=Read-only+token+for+LGTM.md&expires_in=366&contents=read&pull_requests=read). It asks for **Contents** and **Pull requests**, both read-only, and lasts 366 days.
 2. Under **Repository access**, choose **All repositories**. The link cannot set this one for you.
 3. Click **Generate token** and copy it.
 4. In your profile repository, go to **Settings → Secrets and variables → Actions → New repository secret**. Name it `LGTM_MD_TOKEN` and paste the token.
@@ -89,7 +89,7 @@ The workflow above already uses `LGTM_MD_TOKEN` when it exists. The token can on
 
 One limit comes from GitHub: a fine-grained token covers the repositories of a single owner, so pull requests in **another organization's private repositories** are not counted. Everything else is: private commits, private repositories' languages and their history.
 
-The link sets no expiration, so the widgets keep updating without you renewing anything. If you prefer an expiry date, pick one on the form: GitHub emails you before the token expires, then create a new one and replace the secret.
+Why 366 days: by default, organizations on GitHub refuse the tokens of their members that last longer, and your pull requests there would be left out. GitHub emails you before the token expires: regenerate it, then replace the secret.
 
 ### Project README
 
@@ -300,7 +300,7 @@ The workflow cannot push to the repository.
 
 There is no error message and the job is green. The default token only sees public activity, so the GIFs are drawn from that alone: a mostly private account gets short grass and a cold flame.
 
-1. Open this pre-filled link: [create a fine-grained token](https://github.com/settings/personal-access-tokens/new?name=LGTM.md&description=Read-only+token+for+LGTM.md&expires_in=none&contents=read&pull_requests=read).
+1. Open this pre-filled link: [create a fine-grained token](https://github.com/settings/personal-access-tokens/new?name=LGTM.md&description=Read-only+token+for+LGTM.md&expires_in=366&contents=read&pull_requests=read).
 2. Finish the setup under [Count your private activity (optional)](#count-your-private-activity-optional). Name the secret exactly `LGTM_MD_TOKEN`, since the workflow reads `secrets.LGTM_MD_TOKEN`.
 3. Open the **Actions** tab, pick **LGTM.md**, then **Run workflow**.
 

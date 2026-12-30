@@ -105,9 +105,13 @@ impl Client {
             if let Some(cursor) = &cursor {
                 vars["cursor"] = json!(cursor);
             }
-            let data = self.graphql(query, vars)?;
+            let (data, warnings) = readable(self.post(query, vars)?)?;
+            for warning in warnings {
+                eprintln!("warning: {warning}");
+            }
             let page = select(&data);
-            nodes.extend(page["nodes"].as_array().cloned().unwrap_or_default());
+            let found = page["nodes"].as_array().into_iter().flatten();
+            nodes.extend(found.filter(|node| !node.is_null()).cloned());
             if !page["pageInfo"]["hasNextPage"].as_bool().unwrap_or(false) {
                 return Ok(nodes);
             }
@@ -118,6 +122,43 @@ impl Client {
         }
         Ok(nodes)
     }
+}
+
+/// The `data` of a list reply, without the entries the token may not read, and one warning
+/// per distinct reason. An organization can refuse a token (one that never expires, for
+/// example): its pull requests then come back as FORBIDDEN errors, each on its own node. They
+/// are left out instead of failing every nightly run. Any other error still fails the call.
+fn readable(mut reply: Value) -> Result<(Value, Vec<String>)> {
+    let errors = reply.get("errors").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut data = reply.get_mut("data").map(Value::take).unwrap_or(Value::Null);
+    // `["search", "nodes", 3, "repository"]` -> `/search/nodes/3`: the whole entry goes.
+    let entry = |error: &Value| {
+        if error["type"] != "FORBIDDEN" {
+            return None;
+        }
+        let path = error["path"].as_array()?;
+        let at = path.iter().position(|key| key == "nodes")?;
+        let index = path.get(at + 1)?.as_u64()?;
+        let parents: Option<Vec<&str>> = path[..at].iter().map(Value::as_str).collect();
+        Some(format!("/{}/nodes/{index}", parents?.join("/")))
+    };
+    let failed = || format!("GitHub API error: {}", if errors.is_empty() { &reply } else { &reply["errors"] });
+    if data.is_null() {
+        return Err(failed());
+    }
+    let mut skipped: IndexMap<String, std::collections::HashSet<String>> = IndexMap::new();
+    for error in &errors {
+        let pointer = entry(error).ok_or_else(failed)?;
+        // Already null when GitHub refused the entry itself.
+        *data.pointer_mut(&pointer).ok_or_else(failed)? = Value::Null;
+        let reason = error["message"].as_str().unwrap_or("access refused").to_string();
+        skipped.entry(reason).or_default().insert(pointer);
+    }
+    let warnings = skipped
+        .iter()
+        .map(|(reason, entries)| format!("left out {} result(s) this token cannot read: {reason}", entries.len()))
+        .collect();
+    Ok((data, warnings))
 }
 
 /// The last year of daily contributions, up to yesterday (UTC).
@@ -699,4 +740,47 @@ fn run_project(args: &[String]) -> Result<()> {
     std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
     println!("{}", out.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn forbidden(path: Value) -> Value {
+        json!({"type": "FORBIDDEN", "path": path, "message": "token's lifetime is greater than 366 days"})
+    }
+
+    #[test]
+    fn leaves_out_only_the_refused_entries() {
+        let reply = json!({
+            "data": {"search": {"nodes": [null, {"mergedAt": "a"}, {"mergedAt": "b", "repository": null}]}},
+            "errors": [forbidden(json!(["search", "nodes", 0])), forbidden(json!(["search", "nodes", 2, "repository"]))],
+        });
+        let (data, warnings) = readable(reply).unwrap();
+        assert_eq!(data, json!({"search": {"nodes": [null, {"mergedAt": "a"}, null]}}));
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].starts_with("left out 2 result(s)"));
+    }
+
+    #[test]
+    fn keeps_a_clean_reply_as_it_is() {
+        let (data, warnings) = readable(json!({"data": {"search": {"nodes": []}}})).unwrap();
+        assert_eq!(data, json!({"search": {"nodes": []}}));
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn any_other_error_still_fails() {
+        let data = json!({"search": {"nodes": [null]}});
+        for errors in [
+            json!([{"type": "RATE_LIMITED", "path": ["search", "nodes", 0], "message": "slow down"}]),
+            json!([forbidden(json!(["search"]))]),
+            json!([forbidden(json!(["search", "nodes", 0])), {"message": "timeout"}]),
+        ] {
+            let error = readable(json!({"data": data, "errors": errors})).unwrap_err();
+            assert!(error.starts_with("GitHub API error: [{"), "{error}");
+        }
+        assert!(readable(json!({"data": null, "errors": [forbidden(json!(["search", "nodes", 0]))]})).is_err());
+        assert!(readable(json!({"message": "Bad credentials"})).unwrap_err().contains("Bad credentials"));
+    }
 }

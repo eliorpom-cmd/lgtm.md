@@ -192,7 +192,7 @@
 
       <section class="pane" data-pane="token" aria-labelledby="pane-token" hidden>
         <h3 class="pane-title" id="pane-token" tabindex="-1">Create a read-only token</h3>
-        <p class="pane-help">It lets the widgets count your private activity. It can only read, and it never expires.</p>
+        <p class="pane-help">It lets the widgets count your private activity. It can only read, and it lasts a year.</p>
         <div class="tuto" data-tuto="token" aria-hidden="true">
           <div class="tuto-stage">
             <div class="tg-bar"><span class="tg-dot"></span><span class="tg-dot"></span><span class="tg-dot"></span><span class="tg-url">github.com/settings/personal-access-tokens/new</span></div>
@@ -202,7 +202,7 @@
                   <p class="tg-crumb">Fine-grained tokens / New</p>
                   <p class="tg-h">New fine-grained personal access token</p>
                   <div class="tg-row"><span class="tg-label">Token name</span><span class="tg-input">LGTM.md</span></div>
-                  <div class="tg-row"><span class="tg-label">Expiration</span><span class="tg-input tg-select">No expiration</span></div>
+                  <div class="tg-row"><span class="tg-label">Expiration</span><span class="tg-input tg-select">366 days</span></div>
                   <p class="tg-label tg-section">Repository access</p>
                   <div class="tg-radios">
                     <span class="tg-radio" data-el="r-public"><i></i>Public repositories</span>
@@ -228,7 +228,7 @@
           <li>Click <b>Generate token</b>, then copy it. GitHub shows it only once.</li>
         </ol>
         <div class="tuto-actions">
-          <a class="pill-btn" id="token-link" data-umami-event="formulaire-jeton" href="https://github.com/settings/personal-access-tokens/new?name=LGTM.md&amp;description=Read-only+token+for+LGTM.md&amp;expires_in=none&amp;contents=read&amp;pull_requests=read" target="_blank" rel="noopener">Open the token form ↗</a>
+          <a class="pill-btn" id="token-link" data-umami-event="formulaire-jeton" href="https://github.com/settings/personal-access-tokens/new?name=LGTM.md&amp;description=Read-only+token+for+LGTM.md&amp;expires_in=366&amp;contents=read&amp;pull_requests=read" target="_blank" rel="noopener">Open the token form ↗</a>
           <details class="more more-quiet">
             <summary>What the token can read</summary>
             <div class="more-body">
