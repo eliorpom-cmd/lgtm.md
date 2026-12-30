@@ -1,5 +1,8 @@
 # Builds one binary per platform when a version tag is pushed, and attaches them to the
 # GitHub release. The action downloads the binary matching its tag (see action.yml).
+# The release goes out as soon as Linux and Windows are ready. The macOS binaries join it when
+# they are built: GitHub's macOS runners can be out of reach for a while, and few people need
+# them. Until then the action compiles from source on a macOS runner.
 name: Release
 
 on:
@@ -16,8 +19,6 @@ jobs:
         include:
           - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, musl: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, musl: true }
-          - { os: macos-15, target: aarch64-apple-darwin }
-          - { os: macos-15, target: x86_64-apple-darwin }
           - { os: windows-2025, target: x86_64-pc-windows-msvc, exe: .exe }
     runs-on: ${{ matrix.os }}
     steps:
@@ -33,6 +34,24 @@ jobs:
           name: lgtm-md-${{ matrix.target }}
           path: lgtm-md-${{ matrix.target }}${{ matrix.exe }}
 
+  build-macos:
+    strategy:
+      # One architecture still ships if the other never gets a runner.
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: cp target/${{ matrix.target }}/release/lgtm-md lgtm-md-${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          # Not lgtm-md-*, the pattern the release job picks up.
+          name: macos-${{ matrix.target }}
+          path: lgtm-md-${{ matrix.target }}
+
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -42,6 +61,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: lgtm-md-*
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -50,3 +70,22 @@ jobs:
         run: |
           pre=""; [[ "$TAG" == *-* ]] && pre="--prerelease"
           gh release create "$TAG" dist/* --repo "${{ github.repository }}" --title "$TAG" --generate-notes $pre
+
+  release-macos:
+    needs: [release, build-macos]
+    # Also when one of the two macOS builds failed: the other one is still attached.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: macos-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # --clobber, so re-running the failed jobs later can attach the missing one.
+        run: gh release upload "$TAG" dist/* --repo "${{ github.repository }}" --clobber
